@@ -9,6 +9,7 @@ import Newsletter from '../pages/Newsletter';
 import Resources from '../pages/Resources';
 import Sponsors from '../pages/Sponsors';
 import Places from '../pages/Places';
+import DenverMT from '../pages/DenverMT';
 import Trading from '../pages/Trading';
 import Admin from '../pages/Admin';
 import AdminAbout from '../pages/AdminAbout';
@@ -45,6 +46,7 @@ const AppRoutes = () => {
           <Route path="/newsletter" element={<Newsletter />} />
           <Route path="/sponsors" element={<Sponsors />} />
           <Route path="/places" element={<Places />} />
+          <Route path="/denver-mt" element={<DenverMT />} />
           <Route path="/trading" element={<Trading />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/admin/about" element={<AdminAbout />} />

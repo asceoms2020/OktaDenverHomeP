@@ -96,6 +96,7 @@ const Header = () => {
             <Link to="/newsletter" className="nav-link" onClick={closeMenu}>{t.newsletter}</Link>
             <Link to="/sponsors" className="nav-link" onClick={closeMenu}>{t.sponsors}</Link>
             <Link to="/places" className="nav-link" onClick={closeMenu}>{language === 'ko' ? '교류회 장소' : 'Venues'}</Link>
+            <Link to="/denver-mt" className="nav-link" onClick={closeMenu}>{language === 'ko' ? '겨울 MT' : 'Denver MT'}</Link>
 
             {/* Conditional Menu: Trading (Only for Logged in users) */}
             {/* {user && (

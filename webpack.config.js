@@ -48,8 +48,10 @@ module.exports = (env, argv) => {
     plugins: [
       new Dotenv(),
       new webpack.DefinePlugin({
-        'process.env.SUPABASE_URL': JSON.stringify('https://hbpgebflcnaqsyeqmaii.supabase.co'),
-        'process.env.SUPABASE_ANON_KEY': JSON.stringify('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhicGdlYmZsY25hcXN5ZXFtYWlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjczMDMxMzQsImV4cCI6MjA4Mjg3OTEzNH0.NoGlJnjiNvjkBTayCV6q7U9tasQaNzblpWkeE-5qjdA'),
+        // 새 프로젝트(wiwlgzxvwntduazrcgha). anon 키는 원래 공개용이라 하드코딩 무방.
+        // (옛 프로젝트 hbpgebflcnaqsyeqmaii 는 2FA 잠김으로 폐기)
+        'process.env.SUPABASE_URL': JSON.stringify('https://wiwlgzxvwntduazrcgha.supabase.co'),
+        'process.env.SUPABASE_ANON_KEY': JSON.stringify('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indpd2xnenh2d250ZHVhenJjZ2hhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1NTE4MzYsImV4cCI6MjEwNTEyNzgzNn0.q4YcXn_pj562DeUsBPDFEMrMoh825cvCVHiq4Lugavc'),
       }),
       new HtmlWebpackPlugin({
         template: './public/index.html',
