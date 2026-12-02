@@ -169,7 +169,6 @@ const DenverMT = () => {
   const active = counts?.active ?? 0;
   const waitlist = counts?.waitlist ?? 0;
   const isOpen = counts?.is_open ?? settings?.is_open ?? true;
-  const fee = settings?.fee ?? 350;
 
   // 본인 상태 라벨
   let myStatus = null;
@@ -218,7 +217,7 @@ const DenverMT = () => {
             {isOpen ? '신청 접수 중' : '신청 마감'}
           </span>
         </div>
-        <span style={{ color: '#6b7280', fontSize: '0.9rem' }}>회비 ${fee} · 3박4일</span>
+        <span style={{ color: '#6b7280', fontSize: '0.9rem' }}>3박 4일 · 참가비 추후 공지</span>
       </div>
 
       {/* ===== 일정 ===== */}
@@ -263,18 +262,33 @@ const DenverMT = () => {
       <div style={card}>
         <div style={h2}>♨️ 온천 안내 — Glenwood Springs</div>
         <div style={{ lineHeight: 1.75, color: '#374151' }}>
-          2/21(일)에는 <strong>Glenwood Springs 온천</strong>을 즐깁니다. 온천 입장료는 <strong>개인 별도 부담</strong>입니다.
+          2/21(일)에는 <strong>Glenwood Springs 온천</strong>에서 여행의 피로를 풉니다.
+          <div style={{ margin: '12px 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(31,122,154,0.08)', border: '1px solid rgba(31,122,154,0.25)' }}>
+            🧖 <strong>스키를 타지 않으시는 분</strong>은 2/20(토)에도 온천을 선택하실 수 있어, <strong>온천을 이틀간 느긋하게</strong> 즐기실 수 있습니다.
+          </div>
+          온천 입장료는 <strong>개인 별도 부담</strong>입니다.
         </div>
       </div>
 
-      {/* ===== 회비 안내 ===== */}
+      {/* ===== 참가비 안내 ===== */}
       <div style={card}>
-        <div style={h2}>💰 회비 안내</div>
+        <div style={h2}>💰 참가비 안내</div>
         <div style={{ lineHeight: 1.8, color: '#374151' }}>
-          <div><strong style={{ fontSize: '1.3rem', color: '#1f7a3b' }}>${fee}</strong> / 1인 (3박 4일)</div>
-          <div style={{ color: '#6b7280', marginTop: 4 }}>숙박 · 이동 · 단체 활동 포함.</div>
-          <div style={{ marginTop: 8, color: '#c0392b', fontWeight: 600 }}>※ 스키(Epic Day Pass)와 온천 입장료는 회비에 포함되지 않으며 개인이 별도로 결제합니다.</div>
+          <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(46,204,113,0.08)', border: '1px solid rgba(46,204,113,0.25)' }}>
+            참가비는 <strong style={{ color: '#1f7a3b' }}>추후 공지될 예정</strong>입니다. 금액이 확정되는 대로 다시 안내드리겠습니다. 🙂
+          </div>
+          <div style={{ marginTop: 10, color: '#c0392b', fontWeight: 600 }}>※ 스키(Epic Day Pass)와 온천 입장료는 참가비에 포함되지 않으며, 개인이 별도로 결제합니다.</div>
           {settings?.notice && <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: '#fafbfc', border: '1px solid rgba(17,24,39,0.08)' }}>{settings.notice}</div>}
+        </div>
+      </div>
+
+      {/* ===== 환불 안내 ===== */}
+      <div style={card}>
+        <div style={h2}>🧾 환불 안내</div>
+        <div style={{ lineHeight: 1.9, color: '#374151' }}>
+          <div>· 참가 취소 및 환불은 <strong>1월 말까지</strong> 신청해 주신 경우에 한해 가능합니다.</div>
+          <div>· <strong style={{ color: '#c0392b' }}>행사 2주 전(2월 5일)부터는 환불이 불가</strong>하오니, 신청에 신중을 기해 주세요.</div>
+          <div style={{ marginTop: 8, color: '#6b7280', fontSize: '0.9rem' }}>원활한 예약·준비를 위한 안내이니 너그러운 양해 부탁드립니다. 🙏</div>
         </div>
       </div>
 
