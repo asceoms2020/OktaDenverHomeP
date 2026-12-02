@@ -31,6 +31,7 @@ const DenverMT = () => {
   const [counts, setCounts] = useState(null);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
+  const [posterOk, setPosterOk] = useState(true);
 
   const [mine, setMine] = useState(null);
   const [myRank, setMyRank] = useState(null);
@@ -180,19 +181,23 @@ const DenverMT = () => {
   return (
     <div style={wrap}>
       {/* ===== 히어로 / 포스터 ===== */}
-      <div style={{ borderRadius: 18, overflow: 'hidden', marginBottom: 22, background: 'linear-gradient(135deg,#0f3b63,#1f7a9c 55%,#2ecc71)', position: 'relative', minHeight: 260 }}>
+      <div style={{ borderRadius: 18, overflow: 'hidden', marginBottom: 22, background: posterOk ? 'transparent' : 'linear-gradient(135deg,#0f3b63,#1f7a9c 55%,#2ecc71)', position: 'relative', minHeight: posterOk ? 0 : 260 }}>
         <img
           src="/denvermt-poster.png"
-          alt="Denver OKTA 겨울 MT 포스터"
+          alt="Denver OKTA Winter Retreat 2027 · 세계한인경제무역협회"
           style={{ width: '100%', display: 'block' }}
-          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          onError={(e) => { e.currentTarget.style.display = 'none'; setPosterOk(false); }}
         />
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '28px 26px', color: '#fff', textShadow: '0 2px 10px rgba(0,0,0,0.35)' }}>
-          <div style={{ fontSize: '0.95rem', fontWeight: 700, opacity: 0.95 }}>DENVER OKTA · WINTER MT</div>
-          <div style={{ fontSize: '2.1rem', fontWeight: 900, lineHeight: 1.15, marginTop: 6 }}>덴버 옥타 겨울 엠티</div>
-          <div style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: 8 }}>2027. 2. 19 (금) ~ 2. 22 (월) · 3박 4일</div>
-          <div style={{ fontSize: '0.95rem', marginTop: 4, opacity: 0.95 }}>Keystone Ski · Glenwood Hot Springs</div>
-        </div>
+        {/* 포스터 로드 실패 시에만 텍스트 폴백 표시 (포스터엔 이미 모든 안내가 있어 중복 방지) */}
+        {!posterOk && (
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '28px 26px', color: '#fff', textShadow: '0 2px 10px rgba(0,0,0,0.35)' }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 700, opacity: 0.95 }}>DENVER OKTA · WINTER RETREAT</div>
+            <div style={{ fontSize: '2.1rem', fontWeight: 900, lineHeight: 1.15, marginTop: 6 }}>덴버 OKTA 겨울 MT</div>
+            <div style={{ fontSize: '0.9rem', fontWeight: 600, marginTop: 4, opacity: 0.95 }}>세계한인경제무역협회</div>
+            <div style={{ fontSize: '1.05rem', fontWeight: 700, marginTop: 8 }}>2027. 2. 19 (금) ~ 2. 22 (월) · 3박 4일</div>
+            <div style={{ fontSize: '0.95rem', marginTop: 4, opacity: 0.95 }}>Keystone Ski · Glenwood Hot Springs</div>
+          </div>
+        )}
       </div>
 
       {/* ===== 마감 안내 배너 ===== */}
@@ -404,6 +409,12 @@ const DenverMT = () => {
           )}
         </div>
       )}
+
+      {/* ===== 주최 ===== */}
+      <div style={{ textAlign: 'center', color: '#9ca3af', fontSize: '0.85rem', marginTop: 10, lineHeight: 1.6 }}>
+        주최 · <strong style={{ color: '#6b7280' }}>세계한인경제무역협회 (OKTA) 덴버</strong>
+        <div>Denver OKTA · World-OKTA</div>
+      </div>
     </div>
   );
 };
