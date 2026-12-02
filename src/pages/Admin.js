@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabaseClient';
+import { supabase, getAuthenticatedClient } from '../lib/supabaseClient';
 import {
   AdminContainer,
   AdminHeader,
@@ -160,7 +160,7 @@ const Admin = () => {
     if (!window.confirm('Are you sure you want to delete this event?')) return;
 
     try {
-      const { error } = await supabase
+      const { error } = await getAuthenticatedClient()
         .from('events')
         .delete()
         .eq('id', id);
@@ -182,13 +182,14 @@ const Admin = () => {
 
     try {
       let posterUrl = imagePreview;
+      const db = getAuthenticatedClient();
 
       if (imageFile) {
         const fileExt = imageFile.name.split('.').pop();
         const fileName = `${Date.now()}_${Math.random()}.${fileExt}`;
         const filePath = `${fileName}`;
 
-        const { error: uploadError } = await supabase.storage
+        const { error: uploadError } = await db.storage
           .from('events')
           .upload(filePath, imageFile);
 
@@ -212,7 +213,7 @@ const Admin = () => {
       };
 
       if (editingId) {
-        const { error: updateError } = await supabase
+        const { error: updateError } = await db
           .from('events')
           .update(eventData)
           .eq('id', editingId);
@@ -220,7 +221,7 @@ const Admin = () => {
         if (updateError) throw updateError;
         setSuccess('Event updated successfully!');
       } else {
-        const { error: insertError } = await supabase
+        const { error: insertError } = await db
           .from('events')
           .insert([eventData]);
 
