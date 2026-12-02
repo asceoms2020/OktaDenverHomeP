@@ -37,6 +37,10 @@ create policy profiles_read on public.profiles for select using (true);
 drop policy if exists profiles_update_self on public.profiles;
 create policy profiles_update_self on public.profiles for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
+-- 본인 행 INSERT 허용(트리거가 행을 못 만든 예외 상황 대비 + 클라이언트 upsert 안전망)
+drop policy if exists profiles_insert_self on public.profiles;
+create policy profiles_insert_self on public.profiles for insert to authenticated
+  with check (id = auth.uid());
 drop policy if exists profiles_admin_all on public.profiles;
 create policy profiles_admin_all on public.profiles for all to authenticated
   using (public.is_admin()) with check (public.is_admin());

@@ -220,15 +220,23 @@ const ProfileEditModal = ({ isOpen, onClose, force = false }) => {
 
     try {
       const authClient = getAuthenticatedClient();
-      const { error } = await authClient
+      // profiles 행은 가입 시 handle_new_user 트리거가 생성함 → 여기서는 UPDATE만.
+      // (upsert 는 INSERT 문으로 실행돼 profiles 의 INSERT RLS 정책 부재로 거부됨)
+      const { data: updated, error } = await authClient
         .from('profiles')
-        .upsert({
-          id: user.id,
+        .update({
           ...formData,
           updated_at: new Date()
-        });
+        })
+        .eq('id', user.id)
+        .select('id');
 
       if (error) throw error;
+      if (!updated || updated.length === 0) {
+        throw new Error(isKo
+          ? '프로필 정보를 찾을 수 없습니다. 다시 로그인한 뒤 시도해 주세요.'
+          : 'Profile not found. Please sign in again and retry.');
+      }
 
       setMessage(isKo ? '프로필이 성공적으로 업데이트되었습니다.' : 'Your profile has been updated successfully.');
 
