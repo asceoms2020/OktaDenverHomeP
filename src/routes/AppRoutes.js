@@ -10,6 +10,8 @@ import Resources from '../pages/Resources';
 import Sponsors from '../pages/Sponsors';
 import Places from '../pages/Places';
 import DenverMT from '../pages/DenverMT';
+import MtDashboard from '../pages/MtDashboard';
+import MtRides from '../pages/MtRides';
 import Trading from '../pages/Trading';
 import Admin from '../pages/Admin';
 import AdminAbout from '../pages/AdminAbout';
@@ -47,6 +49,8 @@ const AppRoutes = () => {
           <Route path="/sponsors" element={<Sponsors />} />
           <Route path="/places" element={<Places />} />
           <Route path="/denver-mt" element={<DenverMT />} />
+          <Route path="/denver-mt/dashboard" element={<MtDashboard />} />
+          <Route path="/denver-mt/rides" element={<MtRides />} />
           <Route path="/trading" element={<Trading />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/admin/about" element={<AdminAbout />} />

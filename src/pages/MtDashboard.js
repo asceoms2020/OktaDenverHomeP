@@ -1,0 +1,404 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import {
+  fetchMtSettings, fetchSignupCounts, updateMtSettings, fetchParticipants,
+  setMtPaymentReceived, deleteParticipant, setParticipantStatus,
+} from '../services/mtAdmin';
+import {
+  MT_DAYS, fetchVehicles, createVehicle, updateVehicle, deleteVehicle,
+  fetchAssignments, addAssignment, removeAssignment,
+} from '../services/mtVehicles';
+
+// ---- 스타일 (DenverMT 와 동일 패턴) ----
+const wrap = { maxWidth: 1040, margin: '0 auto', padding: '110px 20px 80px', color: '#1f2a37' };
+const card = { border: '1px solid rgba(17,24,39,0.1)', borderRadius: 16, background: '#fff', padding: 20, marginBottom: 20, boxShadow: '0 4px 16px rgba(17,24,39,0.05)' };
+const h2 = { fontSize: '1.2rem', fontWeight: 800, margin: '0 0 12px' };
+const input = { padding: '10px 12px', border: '1px solid rgba(17,24,39,0.16)', borderRadius: 10, fontSize: '0.95rem', outline: 'none', width: '100%', boxSizing: 'border-box' };
+const primaryBtn = { padding: '10px 18px', border: 'none', borderRadius: 999, background: 'linear-gradient(45deg,#2ecc71,#27ae60)', color: '#fff', fontWeight: 800, cursor: 'pointer', fontSize: '0.95rem' };
+const ghostBtn = { padding: '9px 14px', border: '1px solid rgba(17,24,39,0.2)', borderRadius: 999, background: '#fff', color: '#374151', fontWeight: 700, cursor: 'pointer' };
+
+// datetime-local 문자열("2027-02-19T15:00") → "2/19 15:00"
+const fmtDT = (s) => {
+  if (!s) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s);
+  if (!m) return s;
+  return `${Number(m[2])}/${Number(m[3])} ${m[4]}:${m[5]}`;
+};
+
+const MtDashboard = () => {
+  const { user, userProfile, isAdmin } = useAuth();
+  const navigate = useNavigate();
+  const adminName = userProfile?.full_name_ko || userProfile?.full_name_en || user?.email || '관리자';
+
+  const [tab, setTab] = useState('participants');
+  const [msg, setMsg] = useState('');
+
+  // 참가자/설정
+  const [settings, setSettings] = useState(null);
+  const [capacity, setCapacity] = useState(20);
+  const [participants, setParticipants] = useState([]);
+  const [settingsForm, setSettingsForm] = useState({ capacity: 20, fee: 350, is_open: true, notice: '' });
+
+  // 차량/배정
+  const [vehicles, setVehicles] = useState([]);
+  const [assignments, setAssignments] = useState([]);
+  const [day, setDay] = useState(MT_DAYS[0]);
+  const [vehForm, setVehForm] = useState({ label: '', driver_name: '', capacity: 4 });
+  const [selById, setSelById] = useState({});   // vehicleId -> 선택된 participant id
+  const [txtById, setTxtById] = useState({});   // vehicleId -> 직접 입력 이름
+
+  const loadParticipants = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const [s, c, list] = await Promise.all([fetchMtSettings(), fetchSignupCounts(), fetchParticipants()]);
+      setSettings(s);
+      setCapacity(c?.capacity ?? s?.capacity ?? 20);
+      setParticipants(list);
+      if (s) setSettingsForm({ capacity: s.capacity ?? 20, fee: s.fee ?? 350, is_open: !!s.is_open, notice: s.notice || '' });
+    } catch (e) { setMsg(`불러오기 실패: ${e.message}`); }
+  }, [isAdmin]);
+
+  const loadVehicles = useCallback(async () => {
+    if (!isAdmin) return;
+    try {
+      const [v, a] = await Promise.all([fetchVehicles(), fetchAssignments()]);
+      setVehicles(v);
+      setAssignments(a);
+    } catch (e) { setMsg(`차량 정보 불러오기 실패: ${e.message}`); }
+  }, [isAdmin]);
+
+  useEffect(() => { loadParticipants(); loadVehicles(); }, [loadParticipants, loadVehicles]);
+
+  const { activeList, cancelledList } = useMemo(() => {
+    const a = participants.filter((p) => p.status === 'active');
+    const c = participants.filter((p) => p.status !== 'active');
+    return { activeList: a, cancelledList: c };
+  }, [participants]);
+
+  // ---- 설정/참가자 핸들러 ----
+  const saveSettings = async (e) => {
+    e.preventDefault();
+    if (!settings) return;
+    try {
+      await updateMtSettings(settings.id, {
+        capacity: Number(settingsForm.capacity) || 20,
+        fee: Number(settingsForm.fee) || 0,
+        is_open: !!settingsForm.is_open,
+        notice: settingsForm.notice?.trim() || null,
+      });
+      await loadParticipants();
+      setMsg('설정이 저장되었습니다.');
+    } catch (err) { setMsg(`설정 저장 실패: ${err.message}`); }
+  };
+
+  const togglePaid = async (p) => {
+    const next = !p.payment_received;
+    if (!window.confirm(`${p.name || '신청자'} — 납부 ${next ? '완료' : '취소'} 처리할까요?\n확인자: ${adminName}`)) return;
+    try { await setMtPaymentReceived(p, next, adminName); await loadParticipants(); }
+    catch (err) { setMsg(`납부 처리 실패: ${err.message}`); }
+  };
+
+  const removeRow = async (p) => {
+    if (!window.confirm(`${p.name || '신청자'} 신청을 명단에서 삭제할까요? (되돌릴 수 없음)`)) return;
+    try { await deleteParticipant(p.id); await loadParticipants(); }
+    catch (err) { setMsg(`삭제 실패: ${err.message}`); }
+  };
+
+  const restoreRow = async (p) => {
+    try { await setParticipantStatus(p.id, 'active'); await loadParticipants(); }
+    catch (err) { setMsg(`복원 실패: ${err.message}`); }
+  };
+
+  // ---- 차량 핸들러 ----
+  const addVehicle = async (e) => {
+    e.preventDefault();
+    if (!vehForm.label.trim()) { setMsg('차량 이름(예: 1호차)을 입력하세요.'); return; }
+    try {
+      await createVehicle({
+        label: vehForm.label.trim(),
+        driver_name: vehForm.driver_name.trim() || null,
+        capacity: Number(vehForm.capacity) || 4,
+        sort_order: vehicles.length,
+      });
+      setVehForm({ label: '', driver_name: '', capacity: 4 });
+      await loadVehicles();
+      setMsg('차량이 추가되었습니다.');
+    } catch (err) { setMsg(`차량 추가 실패: ${err.message}`); }
+  };
+
+  const editVehicle = async (v, patch) => {
+    try { await updateVehicle(v.id, patch); await loadVehicles(); }
+    catch (err) { setMsg(`차량 수정 실패: ${err.message}`); }
+  };
+
+  const removeVehicle = async (v) => {
+    if (!window.confirm(`${v.label} 차량을 삭제할까요? 모든 날짜의 배정도 함께 삭제됩니다.`)) return;
+    try { await deleteVehicle(v.id); await loadVehicles(); }
+    catch (err) { setMsg(`차량 삭제 실패: ${err.message}`); }
+  };
+
+  const assignFromSelect = async (v) => {
+    const pid = selById[v.id];
+    if (!pid) return;
+    const p = activeList.find((x) => x.id === pid);
+    if (!p) return;
+    try {
+      await addAssignment({ vehicle_id: v.id, day, participant_id: p.id, passenger_name: p.name || '신청자' });
+      setSelById((s) => ({ ...s, [v.id]: '' }));
+      await loadVehicles();
+    } catch (err) { setMsg(`배정 실패: ${err.message}`); }
+  };
+
+  const assignFromText = async (v) => {
+    const name = (txtById[v.id] || '').trim();
+    if (!name) return;
+    try {
+      await addAssignment({ vehicle_id: v.id, day, participant_id: null, passenger_name: name });
+      setTxtById((s) => ({ ...s, [v.id]: '' }));
+      await loadVehicles();
+    } catch (err) { setMsg(`배정 실패: ${err.message}`); }
+  };
+
+  const unassign = async (a) => {
+    try { await removeAssignment(a.id); await loadVehicles(); }
+    catch (err) { setMsg(`배정 해제 실패: ${err.message}`); }
+  };
+
+  // ---- 가드 ----
+  if (!user) {
+    return (
+      <div style={wrap}>
+        <div style={card}><div style={h2}>로그인이 필요합니다</div><p style={{ color: '#6b7280' }}>MT 대시보드는 관리자 로그인 후 이용할 수 있습니다.</p></div>
+      </div>
+    );
+  }
+  if (!isAdmin) {
+    return (
+      <div style={wrap}>
+        <div style={card}><div style={h2}>접근 권한이 없습니다</div><p style={{ color: '#6b7280' }}>이 페이지는 관리자만 볼 수 있습니다. ({user.email})</p>
+          <button style={ghostBtn} onClick={() => navigate('/denver-mt')}>← 겨울 MT 페이지로</button>
+        </div>
+      </div>
+    );
+  }
+
+  const tabBtn = (key, label) => (
+    <button
+      type="button"
+      onClick={() => setTab(key)}
+      style={{
+        padding: '10px 18px', border: 'none', borderBottom: tab === key ? '3px solid #2ecc71' : '3px solid transparent',
+        background: 'transparent', color: tab === key ? '#1f7a3b' : '#6b7280', fontWeight: 800, cursor: 'pointer', fontSize: '1rem',
+      }}
+    >{label}</button>
+  );
+
+  const paidCount = activeList.filter((p) => p.payment_received).length;
+  const skiCount = activeList.filter((p) => p.ski).length;
+  const onsenCount = activeList.filter((p) => p.onsen).length;
+
+  return (
+    <div style={wrap}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+        <h1 style={{ fontSize: '1.7rem', fontWeight: 900, margin: 0 }}>🔧 겨울 MT 대시보드</h1>
+        <button style={ghostBtn} onClick={() => navigate('/denver-mt')}>← 겨울 MT 페이지</button>
+      </div>
+
+      {msg && (
+        <div style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 12, background: 'rgba(46,204,113,0.08)', border: '1px solid rgba(46,204,113,0.3)', color: '#1f7a3b', fontWeight: 600 }}>{msg}</div>
+      )}
+
+      {/* 탭 */}
+      <div style={{ display: 'flex', gap: 6, borderBottom: '1px solid rgba(17,24,39,0.1)', marginBottom: 20, flexWrap: 'wrap' }}>
+        {tabBtn('participants', `👥 참가자 관리 (${activeList.length})`)}
+        {tabBtn('vehicles', `🚐 차량 배정 (${vehicles.length}대)`)}
+      </div>
+
+      {tab === 'participants' && (
+        <>
+          {/* 설정 */}
+          <div style={card}>
+            <div style={h2}>⚙️ 설정</div>
+            <form onSubmit={saveSettings} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, alignItems: 'end' }}>
+              <div><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>정원</label><input type="number" min="0" value={settingsForm.capacity} onChange={(e) => setSettingsForm({ ...settingsForm, capacity: e.target.value })} style={input} /></div>
+              <div><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>회비($)</label><input type="number" min="0" value={settingsForm.fee} onChange={(e) => setSettingsForm({ ...settingsForm, fee: e.target.value })} style={input} /></div>
+              <div><label style={{ fontSize: '0.85rem', color: '#6b7280', display: 'block', marginBottom: 6 }}>접수</label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+                  <input type="checkbox" checked={settingsForm.is_open} onChange={(e) => setSettingsForm({ ...settingsForm, is_open: e.target.checked })} /> 열림
+                </label>
+              </div>
+              <div style={{ gridColumn: '1 / -1' }}><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>공지(선택)</label><input value={settingsForm.notice} onChange={(e) => setSettingsForm({ ...settingsForm, notice: e.target.value })} placeholder="회비 계좌·집합 장소 등" style={input} /></div>
+              <div><button type="submit" style={{ ...ghostBtn, borderColor: '#1f5a7a', color: '#1f5a7a', fontWeight: 800 }}>설정 저장</button></div>
+            </form>
+          </div>
+
+          {/* 요약 */}
+          <div style={{ ...card, display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#1f7a3b' }}>{activeList.length}<span style={{ fontSize: '0.9rem', color: '#9ca3af' }}> / {capacity}</span></div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>신청 / 정원</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>{paidCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>납부 완료</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>🎿 {skiCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>스키</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>♨️ {onsenCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>온천</div></div>
+          </div>
+
+          {/* 명단 */}
+          <div style={card}>
+            <div style={h2}>📋 신청 명단</div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', minWidth: 940 }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', color: '#6b7280', borderBottom: '2px solid rgba(17,24,39,0.1)' }}>
+                    <th style={{ padding: '8px 6px' }}>#</th><th style={{ padding: '8px 6px' }}>이름</th><th style={{ padding: '8px 6px' }}>연락처</th>
+                    <th style={{ padding: '8px 6px' }}>스키</th><th style={{ padding: '8px 6px' }}>온천</th><th style={{ padding: '8px 6px' }}>동반</th>
+                    <th style={{ padding: '8px 6px' }}>🛬 도착</th><th style={{ padding: '8px 6px' }}>🛫 출발</th>
+                    <th style={{ padding: '8px 6px' }}>신청일</th><th style={{ padding: '8px 6px' }}>납부</th><th style={{ padding: '8px 6px' }}>메모</th><th style={{ padding: '8px 6px' }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeList.length === 0 && (
+                    <tr><td colSpan={12} style={{ padding: 16, color: '#9ca3af', textAlign: 'center' }}>아직 신청자가 없습니다.</td></tr>
+                  )}
+                  {activeList.map((p, i) => (
+                    <React.Fragment key={p.id}>
+                      {i === capacity && (
+                        <tr><td colSpan={12} style={{ padding: '8px 6px', textAlign: 'center', color: '#926a00', fontWeight: 800, background: '#fff8e6' }}>─── 대기자 ({activeList.length - capacity}명) ───</td></tr>
+                      )}
+                      <tr style={{ borderBottom: '1px solid rgba(17,24,39,0.06)', background: i >= capacity ? '#fffdf5' : '#fff' }}>
+                        <td style={{ padding: '8px 6px', color: '#9ca3af' }}>{i + 1}</td>
+                        <td style={{ padding: '8px 6px', fontWeight: 700 }}>{p.name || '-'}</td>
+                        <td style={{ padding: '8px 6px', color: '#6b7280' }}>{p.phone || p.email || '-'}</td>
+                        <td style={{ padding: '8px 6px' }}>{p.ski ? '✅' : '—'}</td>
+                        <td style={{ padding: '8px 6px' }}>{p.onsen ? '✅' : '—'}</td>
+                        <td style={{ padding: '8px 6px' }}>{p.companion_count || 0}</td>
+                        <td style={{ padding: '8px 6px', color: '#374151', whiteSpace: 'nowrap' }}>{fmtDT(p.arrival_at) || '—'}</td>
+                        <td style={{ padding: '8px 6px', color: '#374151', whiteSpace: 'nowrap' }}>{fmtDT(p.departure_at) || '—'}</td>
+                        <td style={{ padding: '8px 6px', color: '#6b7280', whiteSpace: 'nowrap' }}>{p.created_at ? new Date(p.created_at).toLocaleDateString('ko-KR') : '-'}</td>
+                        <td style={{ padding: '8px 6px' }}>
+                          <button onClick={() => togglePaid(p)} style={{ border: 'none', cursor: 'pointer', borderRadius: 999, padding: '4px 10px', fontWeight: 700, fontSize: '0.8rem', background: p.payment_received ? 'rgba(46,204,113,0.15)' : 'rgba(17,24,39,0.06)', color: p.payment_received ? '#1f7a3b' : '#6b7280' }} title={p.payment_checked_by ? `확인: ${p.payment_checked_by}` : ''}>
+                            {p.payment_received ? '납부완료' : '미납'}
+                          </button>
+                          {p.payment_received && p.payment_checked_by && <div style={{ fontSize: '0.72rem', color: '#9ca3af', marginTop: 2 }}>{p.payment_checked_by}</div>}
+                        </td>
+                        <td style={{ padding: '8px 6px', color: '#6b7280', maxWidth: 160, whiteSpace: 'pre-wrap' }}>{p.notes || '-'}</td>
+                        <td style={{ padding: '8px 6px' }}><button onClick={() => removeRow(p)} style={{ border: 'none', background: 'transparent', color: '#c0392b', cursor: 'pointer', fontWeight: 700, fontSize: '0.8rem' }}>삭제</button></td>
+                      </tr>
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {cancelledList.length > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <div style={{ color: '#9ca3af', fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>취소된 신청 ({cancelledList.length})</div>
+                {cancelledList.map((p) => (
+                  <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 8px', color: '#9ca3af', fontSize: '0.85rem' }}>
+                    <span style={{ textDecoration: 'line-through' }}>{p.name || '-'}</span>
+                    <button onClick={() => restoreRow(p)} style={{ border: 'none', background: 'transparent', color: '#1f7a3b', cursor: 'pointer', fontWeight: 700, fontSize: '0.8rem' }}>복원</button>
+                    <button onClick={() => removeRow(p)} style={{ border: 'none', background: 'transparent', color: '#c0392b', cursor: 'pointer', fontWeight: 700, fontSize: '0.8rem' }}>삭제</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {tab === 'vehicles' && (
+        <>
+          {/* 차량 추가 */}
+          <div style={card}>
+            <div style={h2}>🚗 차량 추가</div>
+            <form onSubmit={addVehicle} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, alignItems: 'end' }}>
+              <div><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>차량 이름 *</label><input value={vehForm.label} onChange={(e) => setVehForm({ ...vehForm, label: e.target.value })} placeholder="예: 1호차" style={input} /></div>
+              <div><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>운전자</label><input value={vehForm.driver_name} onChange={(e) => setVehForm({ ...vehForm, driver_name: e.target.value })} placeholder="예: 홍길동" style={input} /></div>
+              <div><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>탑승 인원(운전자 포함)</label><input type="number" min="1" value={vehForm.capacity} onChange={(e) => setVehForm({ ...vehForm, capacity: e.target.value })} style={input} /></div>
+              <div><button type="submit" style={primaryBtn}>+ 차량 추가</button></div>
+            </form>
+            <div style={{ color: '#9ca3af', fontSize: '0.82rem', marginTop: 8 }}>차량은 한 번 추가하면 모든 날짜(2/19~2/22)에서 사용되며, 날짜별로 탑승자를 따로 배정합니다.</div>
+          </div>
+
+          {/* 차량 목록 (수정/삭제) */}
+          {vehicles.length > 0 && (
+            <div style={card}>
+              <div style={h2}>🚙 차량 목록</div>
+              <div style={{ display: 'grid', gap: 10 }}>
+                {vehicles.map((v) => (
+                  <div key={v.id} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', padding: '10px 12px', border: '1px solid rgba(17,24,39,0.08)', borderRadius: 12, background: '#fafbfc' }}>
+                    <input defaultValue={v.label} onBlur={(e) => e.target.value.trim() && e.target.value !== v.label && editVehicle(v, { label: e.target.value.trim() })} style={{ ...input, width: 120, fontWeight: 700 }} />
+                    <input defaultValue={v.driver_name || ''} placeholder="운전자" onBlur={(e) => e.target.value !== (v.driver_name || '') && editVehicle(v, { driver_name: e.target.value.trim() || null })} style={{ ...input, width: 140 }} />
+                    <label style={{ fontSize: '0.85rem', color: '#6b7280' }}>정원
+                      <input type="number" min="1" defaultValue={v.capacity} onBlur={(e) => Number(e.target.value) !== v.capacity && editVehicle(v, { capacity: Number(e.target.value) || 1 })} style={{ ...input, width: 70, marginLeft: 6, display: 'inline-block' }} />
+                    </label>
+                    <button onClick={() => removeVehicle(v)} style={{ ...ghostBtn, borderColor: '#f3b4b4', color: '#c0392b', marginLeft: 'auto' }}>삭제</button>
+                  </div>
+                ))}
+              </div>
+              <div style={{ color: '#9ca3af', fontSize: '0.82rem', marginTop: 8 }}>이름·운전자·정원은 수정 후 칸 밖을 클릭하면 저장됩니다.</div>
+            </div>
+          )}
+
+          {/* 날짜 선택 */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+            {MT_DAYS.map((d) => (
+              <button key={d} type="button" onClick={() => setDay(d)} style={{
+                padding: '10px 18px', borderRadius: 999, border: '1px solid',
+                borderColor: day === d ? '#2ecc71' : 'rgba(17,24,39,0.15)',
+                background: day === d ? 'linear-gradient(45deg,#2ecc71,#27ae60)' : '#fff',
+                color: day === d ? '#fff' : '#374151', fontWeight: 800, cursor: 'pointer',
+              }}>{d}</button>
+            ))}
+          </div>
+
+          {/* 날짜별 배정 */}
+          {vehicles.length === 0 ? (
+            <div style={card}><p style={{ color: '#9ca3af', margin: 0 }}>먼저 위에서 차량을 추가하세요.</p></div>
+          ) : (
+            <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))' }}>
+              {vehicles.map((v) => {
+                const riders = assignments.filter((a) => a.day === day && a.vehicle_id === v.id);
+                const full = riders.length >= v.capacity;
+                const assignedPids = new Set(riders.map((r) => r.participant_id).filter(Boolean));
+                const options = activeList.filter((p) => !assignedPids.has(p.id));
+                return (
+                  <div key={v.id} style={{ ...card, marginBottom: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+                      <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{v.label}</div>
+                      <div style={{ fontSize: '0.85rem', fontWeight: 700, color: full ? '#c0392b' : '#1f7a3b' }}>{riders.length} / {v.capacity}명</div>
+                    </div>
+                    {v.driver_name && <div style={{ fontSize: '0.88rem', color: '#6b7280', marginBottom: 10 }}>🧑‍✈️ 운전: <strong style={{ color: '#374151' }}>{v.driver_name}</strong></div>}
+
+                    <div style={{ display: 'grid', gap: 6, marginBottom: 12 }}>
+                      {riders.length === 0 && <div style={{ color: '#9ca3af', fontSize: '0.88rem' }}>아직 배정된 탑승자가 없습니다.</div>}
+                      {riders.map((a) => (
+                        <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 8, background: '#f4f8fb' }}>
+                          <span style={{ fontWeight: 600 }}>{a.passenger_name}</span>
+                          {!a.participant_id && <span style={{ fontSize: '0.72rem', color: '#9ca3af' }}>(직접입력)</span>}
+                          <button onClick={() => unassign(a)} style={{ border: 'none', background: 'transparent', color: '#c0392b', cursor: 'pointer', fontWeight: 700, marginLeft: 'auto' }}>✕</button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                      <select value={selById[v.id] || ''} onChange={(e) => setSelById((s) => ({ ...s, [v.id]: e.target.value }))} style={{ ...input, flex: 1 }}>
+                        <option value="">신청자 선택…</option>
+                        {options.map((p) => <option key={p.id} value={p.id}>{p.name || '신청자'}{p.ski ? ' 🎿' : ''}{p.onsen ? ' ♨️' : ''}</option>)}
+                      </select>
+                      <button onClick={() => assignFromSelect(v)} disabled={!selById[v.id]} style={{ ...ghostBtn, borderColor: '#2ecc71', color: '#1f7a3b', opacity: selById[v.id] ? 1 : 0.5 }}>배정</button>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <input value={txtById[v.id] || ''} onChange={(e) => setTxtById((s) => ({ ...s, [v.id]: e.target.value }))} placeholder="직접 입력(동반자·비회원 등)" style={{ ...input, flex: 1 }} />
+                      <button onClick={() => assignFromText(v)} disabled={!(txtById[v.id] || '').trim()} style={{ ...ghostBtn, opacity: (txtById[v.id] || '').trim() ? 1 : 0.5 }}>추가</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
+
+export default MtDashboard;

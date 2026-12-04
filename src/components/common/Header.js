@@ -97,6 +97,11 @@ const Header = () => {
             <Link to="/sponsors" className="nav-link" onClick={closeMenu}>{t.sponsors}</Link>
             <Link to="/places" className="nav-link" onClick={closeMenu}>{language === 'ko' ? '교류회 장소' : 'Venues'}</Link>
             <Link to="/denver-mt" className="nav-link" onClick={closeMenu}>{language === 'ko' ? '겨울 MT' : 'Denver MT'}</Link>
+            {isAdmin && (
+              <Link to="/denver-mt/dashboard" className="nav-link" onClick={closeMenu} style={{ color: '#1f7a3b', fontWeight: 700 }}>
+                {language === 'ko' ? 'MT 대시보드' : 'MT Dashboard'}
+              </Link>
+            )}
 
             {/* Conditional Menu: Trading (Only for Logged in users) */}
             {/* {user && (

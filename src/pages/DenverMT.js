@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchMtSettings, fetchSignupCounts, fetchMySignup, fetchMyRank,
-  upsertMySignup, cancelMySignup, updateMtSettings, fetchParticipants,
-  setMtPaymentReceived, deleteParticipant, setParticipantStatus,
+  upsertMySignup, cancelMySignup,
 } from '../services/mtAdmin';
 
 const EPIC_URL = 'https://www.epicpass.com/passes/epic-day-pass.aspx';
@@ -26,6 +26,7 @@ const pill = (bg, fg) => ({ display: 'inline-block', padding: '4px 12px', border
 
 const DenverMT = () => {
   const { user, userProfile, isAdmin } = useAuth();
+  const navigate = useNavigate();
 
   const [settings, setSettings] = useState(null);
   const [counts, setCounts] = useState(null);
@@ -35,20 +36,14 @@ const DenverMT = () => {
 
   const [mine, setMine] = useState(null);
   const [myRank, setMyRank] = useState(null);
-  const [form, setForm] = useState({ ski: false, onsen: false, companion_count: 0, notes: '' });
+  const [form, setForm] = useState({ ski: false, onsen: false, companion_count: 0, notes: '', arrival_at: '', departure_at: '' });
   const [saving, setSaving] = useState(false);
-
-  const [participants, setParticipants] = useState([]);
-  const [settingsForm, setSettingsForm] = useState({ capacity: 20, fee: 350, is_open: true, notice: '' });
-
-  const adminName = userProfile?.full_name_ko || userProfile?.full_name_en || user?.email || '관리자';
 
   const loadPublic = useCallback(async () => {
     try {
       const [s, c] = await Promise.all([fetchMtSettings(), fetchSignupCounts()]);
       setSettings(s);
       setCounts(c);
-      if (s) setSettingsForm({ capacity: s.capacity ?? 20, fee: s.fee ?? 350, is_open: !!s.is_open, notice: s.notice || '' });
     } catch (e) {
       setMsg(`불러오기 실패: ${e.message}`);
     }
@@ -60,7 +55,7 @@ const DenverMT = () => {
       const row = await fetchMySignup(user.id);
       setMine(row);
       if (row && row.status === 'active') {
-        setForm({ ski: !!row.ski, onsen: !!row.onsen, companion_count: row.companion_count || 0, notes: row.notes || '' });
+        setForm({ ski: !!row.ski, onsen: !!row.onsen, companion_count: row.companion_count || 0, notes: row.notes || '', arrival_at: row.arrival_at || '', departure_at: row.departure_at || '' });
         try { setMyRank(await fetchMyRank()); } catch { setMyRank(null); }
       } else {
         setMyRank(null);
@@ -70,19 +65,13 @@ const DenverMT = () => {
     }
   }, [user]);
 
-  const loadAdmin = useCallback(async () => {
-    if (!isAdmin) return;
-    try { setParticipants(await fetchParticipants()); }
-    catch (e) { setMsg(`명단 불러오기 실패: ${e.message}`); }
-  }, [isAdmin]);
-
   useEffect(() => {
     (async () => {
       setLoading(true);
-      await Promise.all([loadPublic(), loadMine(), loadAdmin()]);
+      await Promise.all([loadPublic(), loadMine()]);
       setLoading(false);
     })();
-  }, [loadPublic, loadMine, loadAdmin]);
+  }, [loadPublic, loadMine]);
 
   const refreshCounts = async () => { try { setCounts(await fetchSignupCounts()); } catch { /* noop */ } };
 
@@ -105,8 +94,10 @@ const DenverMT = () => {
         onsen: form.onsen,
         companion_count: Number(form.companion_count) || 0,
         notes: form.notes?.trim() || null,
+        arrival_at: form.arrival_at || null,
+        departure_at: form.departure_at || null,
       });
-      await Promise.all([loadMine(), refreshCounts(), loadAdmin()]);
+      await Promise.all([loadMine(), refreshCounts()]);
       setMsg('신청이 저장되었습니다.');
     } catch (err) {
       setMsg(`신청 실패: ${err.message}`);
@@ -120,50 +111,10 @@ const DenverMT = () => {
     if (!window.confirm('신청을 취소할까요? (다시 신청하면 맨 뒤 순번이 됩니다)')) return;
     try {
       await cancelMySignup(mine.id);
-      await Promise.all([loadMine(), refreshCounts(), loadAdmin()]);
+      await Promise.all([loadMine(), refreshCounts()]);
       setMsg('신청이 취소되었습니다.');
     } catch (err) { setMsg(`취소 실패: ${err.message}`); }
   };
-
-  // ---- 관리자 ----
-  const saveSettings = async (e) => {
-    e.preventDefault();
-    if (!settings) return;
-    try {
-      await updateMtSettings(settings.id, {
-        capacity: Number(settingsForm.capacity) || 20,
-        fee: Number(settingsForm.fee) || 0,
-        is_open: !!settingsForm.is_open,
-        notice: settingsForm.notice?.trim() || null,
-      });
-      await Promise.all([loadPublic(), refreshCounts()]);
-      setMsg('설정이 저장되었습니다.');
-    } catch (err) { setMsg(`설정 저장 실패: ${err.message}`); }
-  };
-
-  const togglePaid = async (p) => {
-    const next = !p.payment_received;
-    if (!window.confirm(`${p.name || '신청자'} — 납부 ${next ? '완료' : '취소'} 처리할까요?\n확인자: ${adminName}`)) return;
-    try { await setMtPaymentReceived(p, next, adminName); await loadAdmin(); }
-    catch (err) { setMsg(`납부 처리 실패: ${err.message}`); }
-  };
-
-  const removeRow = async (p) => {
-    if (!window.confirm(`${p.name || '신청자'} 신청을 명단에서 삭제할까요? (되돌릴 수 없음)`)) return;
-    try { await deleteParticipant(p.id); await Promise.all([loadAdmin(), refreshCounts()]); }
-    catch (err) { setMsg(`삭제 실패: ${err.message}`); }
-  };
-
-  const restoreRow = async (p) => {
-    try { await setParticipantStatus(p.id, 'active'); await Promise.all([loadAdmin(), refreshCounts()]); }
-    catch (err) { setMsg(`복원 실패: ${err.message}`); }
-  };
-
-  const { activeList, cancelledList } = useMemo(() => {
-    const a = participants.filter((p) => p.status === 'active');
-    const c = participants.filter((p) => p.status !== 'active');
-    return { activeList: a, cancelledList: c };
-  }, [participants]);
 
   const capacity = counts?.capacity ?? settings?.capacity ?? 20;
   const active = counts?.active ?? 0;
@@ -220,6 +171,20 @@ const DenverMT = () => {
         </div>
         <span style={{ color: '#6b7280', fontSize: '0.9rem' }}>참가비 ${fee} · 3박 4일</span>
       </div>
+
+      {/* ===== 바로가기 버튼 (차량 배정 / 관리자 대시보드) ===== */}
+      {user && (
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 20 }}>
+          <button type="button" onClick={() => navigate('/denver-mt/rides')} style={{ ...ghostBtn, borderColor: '#1f5a7a', color: '#1f5a7a' }}>
+            🚐 차량 배정 확인
+          </button>
+          {isAdmin && (
+            <button type="button" onClick={() => navigate('/denver-mt/dashboard')} style={{ ...ghostBtn, borderColor: '#2ecc71', color: '#1f7a3b' }}>
+              🔧 MT 대시보드 (관리자)
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ===== 일정 ===== */}
       <div style={card}>
@@ -334,6 +299,16 @@ const DenverMT = () => {
                     {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}명</option>)}
                   </select>
                 </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14 }}>
+                  <div>
+                    <label style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#374151' }}>🛬 도착 일정 <span style={{ color: '#9ca3af', fontWeight: 500, fontSize: '0.82rem' }}>(언제 합류)</span></label>
+                    <input type="datetime-local" min="2027-02-18T00:00" max="2027-02-23T23:59" value={form.arrival_at} onChange={(e) => setForm({ ...form, arrival_at: e.target.value })} style={input} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#374151' }}>🛫 출발/복귀 일정 <span style={{ color: '#9ca3af', fontWeight: 500, fontSize: '0.82rem' }}>(언제 떠남)</span></label>
+                    <input type="datetime-local" min="2027-02-18T00:00" max="2027-02-23T23:59" value={form.departure_at} onChange={(e) => setForm({ ...form, departure_at: e.target.value })} style={input} />
+                  </div>
+                </div>
                 <div>
                   <label style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#374151' }}>특이사항 (선택)</label>
                   <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3} placeholder="식단·카풀·요청사항 등" style={{ ...input, resize: 'vertical' }} />
@@ -348,81 +323,6 @@ const DenverMT = () => {
           </>
         )}
       </div>
-
-      {/* ===== 관리자 패널 ===== */}
-      {isAdmin && (
-        <div style={{ ...card, border: '2px solid rgba(31,90,122,0.35)' }}>
-          <div style={{ ...h2, color: '#1f5a7a' }}>🔧 관리자 — 신청 관리</div>
-
-          {/* 설정 */}
-          <form onSubmit={saveSettings} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, alignItems: 'end', padding: 14, border: '1px solid rgba(17,24,39,0.1)', borderRadius: 12, marginBottom: 16, background: '#fafbfc' }}>
-            <div><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>정원</label><input type="number" min="0" value={settingsForm.capacity} onChange={(e) => setSettingsForm({ ...settingsForm, capacity: e.target.value })} style={input} /></div>
-            <div><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>회비($)</label><input type="number" min="0" value={settingsForm.fee} onChange={(e) => setSettingsForm({ ...settingsForm, fee: e.target.value })} style={input} /></div>
-            <div><label style={{ fontSize: '0.85rem', color: '#6b7280', display: 'block', marginBottom: 6 }}>접수</label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
-                <input type="checkbox" checked={settingsForm.is_open} onChange={(e) => setSettingsForm({ ...settingsForm, is_open: e.target.checked })} /> 열림
-              </label>
-            </div>
-            <div style={{ gridColumn: '1 / -1' }}><label style={{ fontSize: '0.85rem', color: '#6b7280' }}>공지(선택)</label><input value={settingsForm.notice} onChange={(e) => setSettingsForm({ ...settingsForm, notice: e.target.value })} placeholder="회비 계좌·집합 장소 등" style={input} /></div>
-            <div><button type="submit" style={{ ...ghostBtn, borderColor: '#1f5a7a', color: '#1f5a7a', fontWeight: 800 }}>설정 저장</button></div>
-          </form>
-
-          {/* 명단 */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', minWidth: 760 }}>
-              <thead>
-                <tr style={{ textAlign: 'left', color: '#6b7280', borderBottom: '2px solid rgba(17,24,39,0.1)' }}>
-                  <th style={{ padding: '8px 6px' }}>#</th><th style={{ padding: '8px 6px' }}>이름</th><th style={{ padding: '8px 6px' }}>연락처</th>
-                  <th style={{ padding: '8px 6px' }}>스키</th><th style={{ padding: '8px 6px' }}>온천</th><th style={{ padding: '8px 6px' }}>동반</th>
-                  <th style={{ padding: '8px 6px' }}>신청일</th><th style={{ padding: '8px 6px' }}>납부</th><th style={{ padding: '8px 6px' }}>메모</th><th style={{ padding: '8px 6px' }}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {activeList.length === 0 && (
-                  <tr><td colSpan={10} style={{ padding: 16, color: '#9ca3af', textAlign: 'center' }}>아직 신청자가 없습니다.</td></tr>
-                )}
-                {activeList.map((p, i) => (
-                  <React.Fragment key={p.id}>
-                    {i === capacity && (
-                      <tr><td colSpan={10} style={{ padding: '8px 6px', textAlign: 'center', color: '#926a00', fontWeight: 800, background: '#fff8e6' }}>─── 대기자 ({activeList.length - capacity}명) ───</td></tr>
-                    )}
-                    <tr style={{ borderBottom: '1px solid rgba(17,24,39,0.06)', background: i >= capacity ? '#fffdf5' : '#fff' }}>
-                      <td style={{ padding: '8px 6px', color: '#9ca3af' }}>{i + 1}</td>
-                      <td style={{ padding: '8px 6px', fontWeight: 700 }}>{p.name || '-'}</td>
-                      <td style={{ padding: '8px 6px', color: '#6b7280' }}>{p.phone || p.email || '-'}</td>
-                      <td style={{ padding: '8px 6px' }}>{p.ski ? '✅' : '—'}</td>
-                      <td style={{ padding: '8px 6px' }}>{p.onsen ? '✅' : '—'}</td>
-                      <td style={{ padding: '8px 6px' }}>{p.companion_count || 0}</td>
-                      <td style={{ padding: '8px 6px', color: '#6b7280', whiteSpace: 'nowrap' }}>{p.created_at ? new Date(p.created_at).toLocaleDateString('ko-KR') : '-'}</td>
-                      <td style={{ padding: '8px 6px' }}>
-                        <button onClick={() => togglePaid(p)} style={{ border: 'none', cursor: 'pointer', borderRadius: 999, padding: '4px 10px', fontWeight: 700, fontSize: '0.8rem', background: p.payment_received ? 'rgba(46,204,113,0.15)' : 'rgba(17,24,39,0.06)', color: p.payment_received ? '#1f7a3b' : '#6b7280' }} title={p.payment_checked_by ? `확인: ${p.payment_checked_by}` : ''}>
-                          {p.payment_received ? `납부완료` : '미납'}
-                        </button>
-                        {p.payment_received && p.payment_checked_by && <div style={{ fontSize: '0.72rem', color: '#9ca3af', marginTop: 2 }}>{p.payment_checked_by}</div>}
-                      </td>
-                      <td style={{ padding: '8px 6px', color: '#6b7280', maxWidth: 160, whiteSpace: 'pre-wrap' }}>{p.notes || '-'}</td>
-                      <td style={{ padding: '8px 6px' }}><button onClick={() => removeRow(p)} style={{ border: 'none', background: 'transparent', color: '#c0392b', cursor: 'pointer', fontWeight: 700, fontSize: '0.8rem' }}>삭제</button></td>
-                    </tr>
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {cancelledList.length > 0 && (
-            <div style={{ marginTop: 14 }}>
-              <div style={{ color: '#9ca3af', fontWeight: 700, fontSize: '0.85rem', marginBottom: 6 }}>취소된 신청 ({cancelledList.length})</div>
-              {cancelledList.map((p) => (
-                <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 8px', color: '#9ca3af', fontSize: '0.85rem' }}>
-                  <span style={{ textDecoration: 'line-through' }}>{p.name || '-'}</span>
-                  <button onClick={() => restoreRow(p)} style={{ border: 'none', background: 'transparent', color: '#1f7a3b', cursor: 'pointer', fontWeight: 700, fontSize: '0.8rem' }}>복원</button>
-                  <button onClick={() => removeRow(p)} style={{ border: 'none', background: 'transparent', color: '#c0392b', cursor: 'pointer', fontWeight: 700, fontSize: '0.8rem' }}>삭제</button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* ===== 주최 ===== */}
       <div style={{ textAlign: 'center', color: '#9ca3af', fontSize: '0.85rem', marginTop: 10, lineHeight: 1.6 }}>
