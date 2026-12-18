@@ -263,7 +263,8 @@ const DenverMT = () => {
         </div>
       </div>
 
-      {/* ===== 회비 납부 (Zelle) ===== */}
+      {/* ===== 회비 납부 (Zelle) — 개인정보 보호: 신청 완료한 회원에게만 노출 ===== */}
+      {mine && mine.status === 'active' && (
       <div style={card}>
         <div style={h2}>💳 회비 납부 안내 (Zelle)</div>
         <div style={{ lineHeight: 1.75, color: '#374151' }}>
@@ -298,6 +299,7 @@ const DenverMT = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* ===== 환불 안내 ===== */}
       <div style={card}>
