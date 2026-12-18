@@ -8,6 +8,11 @@ import {
 
 const EPIC_URL = 'https://www.epicpass.com/passes/epic-day-pass.aspx';
 
+// 회비 납부 (Zelle) — Zelle은 은행 앱에서 직접 송금(선결제 링크 없음)
+const ZELLE_PHONE = '8402319187';           // 복사용(숫자만)
+const ZELLE_PHONE_FMT = '(840) 231-9187';   // 표시용
+const ZELLE_NAME = 'Minsoo Jeong';
+
 const SCHEDULE = [
   { d: '2/19 (금)', t: '모여서 이동', sub: '덴버 출발 → 이동' },
   { d: '2/20 (토)', t: 'Keystone 스키장', sub: '스키 / 스키장 타운 구경' },
@@ -33,6 +38,7 @@ const DenverMT = () => {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
   const [posterOk, setPosterOk] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   const [mine, setMine] = useState(null);
   const [myRank, setMyRank] = useState(null);
@@ -114,6 +120,16 @@ const DenverMT = () => {
       await Promise.all([loadMine(), refreshCounts()]);
       setMsg('신청이 취소되었습니다.');
     } catch (err) { setMsg(`취소 실패: ${err.message}`); }
+  };
+
+  const copyZelle = async () => {
+    try {
+      await navigator.clipboard.writeText(ZELLE_PHONE);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setMsg(`번호 복사에 실패했어요. ${ZELLE_PHONE_FMT} 를 직접 입력해 주세요.`);
+    }
   };
 
   const capacity = counts?.capacity ?? settings?.capacity ?? 20;
@@ -244,6 +260,42 @@ const DenverMT = () => {
           <div style={{ color: '#6b7280', marginTop: 4 }}>숙박 · 이동 · 단체 활동 포함.</div>
           <div style={{ marginTop: 10, color: '#c0392b', fontWeight: 600 }}>※ 스키(Epic Day Pass)와 온천 입장료는 참가비에 포함되지 않으며, 개인이 별도로 결제합니다.</div>
           {settings?.notice && <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: '#fafbfc', border: '1px solid rgba(17,24,39,0.08)' }}>{settings.notice}</div>}
+        </div>
+      </div>
+
+      {/* ===== 회비 납부 (Zelle) ===== */}
+      <div style={card}>
+        <div style={h2}>💳 회비 납부 안내 (Zelle)</div>
+        <div style={{ lineHeight: 1.75, color: '#374151' }}>
+          참가비 <strong style={{ color: '#1f7a3b' }}>${fee}</strong>는 <strong>Zelle(젤)</strong>로 보내주세요.
+          <div style={{ margin: '14px 0', padding: '16px 18px', borderRadius: 14, background: '#f4f8fb', border: '1px solid rgba(31,90,122,0.25)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '4px 0', flexWrap: 'wrap' }}>
+              <span style={{ color: '#6b7280' }}>받는 사람</span>
+              <strong style={{ color: '#1f2a37' }}>{ZELLE_NAME}</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', padding: '8px 0', flexWrap: 'wrap', borderTop: '1px solid rgba(17,24,39,0.08)', marginTop: 6 }}>
+              <span style={{ color: '#6b7280' }}>Zelle 등록 전화번호</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <strong style={{ color: '#1f2a37', fontSize: '1.1rem', letterSpacing: '0.5px' }}>{ZELLE_PHONE_FMT}</strong>
+                <button type="button" onClick={copyZelle} style={{ ...ghostBtn, padding: '6px 12px', fontSize: '0.85rem', borderColor: copied ? '#2ecc71' : 'rgba(17,24,39,0.2)', color: copied ? '#1f7a3b' : '#374151' }}>
+                  {copied ? '✓ 복사됨' : '번호 복사'}
+                </button>
+              </span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 0', flexWrap: 'wrap', borderTop: '1px solid rgba(17,24,39,0.08)', marginTop: 6 }}>
+              <span style={{ color: '#6b7280' }}>보낼 금액</span>
+              <strong style={{ color: '#1f2a37' }}>${fee}</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, padding: '8px 0', flexWrap: 'wrap', borderTop: '1px solid rgba(17,24,39,0.08)', marginTop: 6 }}>
+              <span style={{ color: '#6b7280' }}>메모(중요)</span>
+              <strong style={{ color: '#1f2a37' }}>본인 이름 (예: 홍길동 덴버MT)</strong>
+            </div>
+          </div>
+          <div style={{ color: '#6b7280', fontSize: '0.9rem', lineHeight: 1.7 }}>
+            Zelle은 <strong>사용하시는 은행 앱 안에서 직접 송금</strong>하는 방식이라 바로 결제되는 링크가 없습니다.
+            은행 앱 → <strong>Zelle(Send Money with Zelle)</strong> → 위 전화번호로 받는 사람을 추가하고 <strong>${fee}</strong>를 보내주세요.
+            누가 보냈는지 확인할 수 있도록 <strong>메모에 본인 이름</strong>을 꼭 적어주세요. 🙏
+          </div>
         </div>
       </div>
 
