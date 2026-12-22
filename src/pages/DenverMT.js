@@ -20,6 +20,18 @@ const SCHEDULE = [
   { d: '2/22 (월)', t: '복귀', sub: '컴백' },
 ];
 
+// 2/20 눈 액티비티 (택1)
+const SNOW_OPTS = [
+  { v: 'ski', label: '🎿 스키' },
+  { v: 'board', label: '🏂 보드' },
+  { v: 'sled', label: '🛷 썰매' },
+  { v: 'none', label: '🙅 안 탐 (온천만)' },
+];
+// 렌탈 사이즈 — 모두 라벨 문자열 그대로 저장(민감정보 숫자 X)
+const HEIGHT_OPTS = ['~150cm', '150–160cm', '160–170cm', '170–180cm', '180–190cm', '190cm+'];
+const WEIGHT_OPTS = ['~50kg', '50–60kg', '60–70kg', '70–80kg', '80–90kg', '90–100kg', '100kg+'];
+const BOOT_OPTS = ['~230mm (US 5)', '230–240mm (US 6)', '240–250mm (US 7)', '250–260mm (US 8)', '260–270mm (US 9)', '270–280mm (US 10)', '280–290mm (US 11)', '290mm+ (US 12+)'];
+
 // ---- 스타일 ----
 const wrap = { maxWidth: 920, margin: '0 auto', padding: '110px 20px 80px', color: '#1f2a37' };
 const card = { border: '1px solid rgba(17,24,39,0.1)', borderRadius: 16, background: '#fff', padding: 20, marginBottom: 20, boxShadow: '0 4px 16px rgba(17,24,39,0.05)' };
@@ -42,7 +54,7 @@ const DenverMT = () => {
 
   const [mine, setMine] = useState(null);
   const [myRank, setMyRank] = useState(null);
-  const [form, setForm] = useState({ ski: false, onsen: false, companion_count: 0, notes: '', arrival_at: '', departure_at: '' });
+  const [form, setForm] = useState({ snow_activity: '', onsen: false, companion_count: 0, notes: '', arrival_at: '', departure_at: '', rental_needed: false, rental_height: '', rental_weight: '', boot_size: '' });
   const [saving, setSaving] = useState(false);
 
   const loadPublic = useCallback(async () => {
@@ -61,7 +73,8 @@ const DenverMT = () => {
       const row = await fetchMySignup(user.id);
       setMine(row);
       if (row && row.status === 'active') {
-        setForm({ ski: !!row.ski, onsen: !!row.onsen, companion_count: row.companion_count || 0, notes: row.notes || '', arrival_at: row.arrival_at || '', departure_at: row.departure_at || '' });
+        const snow = row.snow_activity || (row.ski ? 'ski' : '');
+        setForm({ snow_activity: snow, onsen: !!row.onsen, companion_count: row.companion_count || 0, notes: row.notes || '', arrival_at: row.arrival_at || '', departure_at: row.departure_at || '', rental_needed: !!row.rental_needed, rental_height: row.rental_height || '', rental_weight: row.rental_weight || '', boot_size: row.boot_size || '' });
         try { setMyRank(await fetchMyRank()); } catch { setMyRank(null); }
       } else {
         setMyRank(null);
@@ -85,10 +98,12 @@ const DenverMT = () => {
   const submit = async (e) => {
     e.preventDefault();
     if (!user) return;
-    if (!form.ski && !form.onsen) {
-      setMsg('스키와 온천 중 최소 하나는 선택해야 신청할 수 있습니다.');
+    const doesSnow = form.snow_activity && form.snow_activity !== 'none';
+    if (!doesSnow && !form.onsen) {
+      setMsg('눈 액티비티(스키/보드/썰매) 또는 온천 중 최소 하나는 선택해야 신청할 수 있습니다.');
       return;
     }
+    const wantsRental = (form.snow_activity === 'ski' || form.snow_activity === 'board') && form.rental_needed;
     setSaving(true); setMsg('');
     try {
       await upsertMySignup({
@@ -96,12 +111,17 @@ const DenverMT = () => {
         name: userProfile?.full_name_ko || userProfile?.full_name_en || user?.email || '',
         email: user?.email || userProfile?.email || null,
         phone: userProfile?.phone_number || null,
-        ski: form.ski,
+        snow_activity: form.snow_activity || null,
+        ski: form.snow_activity === 'ski',
         onsen: form.onsen,
         companion_count: Number(form.companion_count) || 0,
         notes: form.notes?.trim() || null,
         arrival_at: form.arrival_at || null,
         departure_at: form.departure_at || null,
+        rental_needed: wantsRental,
+        rental_height: wantsRental ? (form.rental_height || null) : null,
+        rental_weight: wantsRental ? (form.rental_weight || null) : null,
+        boot_size: wantsRental ? (form.boot_size || null) : null,
       });
       await Promise.all([loadMine(), refreshCounts()]);
       setMsg('신청이 저장되었습니다.');
@@ -336,16 +356,64 @@ const DenverMT = () => {
               <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
                 <div>
                   <label style={{ display: 'block', fontWeight: 600, marginBottom: 8, color: '#374151' }}>
-                    참가 활동 <span style={{ color: '#c0392b' }}>* 스키·온천 중 최소 하나는 필수</span>
+                    2/20(토) 눈 액티비티 <span style={{ color: '#9ca3af', fontWeight: 500, fontSize: '0.82rem' }}>(하나 선택)</span>
                   </label>
-                  <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600 }}>
-                      <input type="checkbox" checked={form.ski} onChange={(e) => setForm({ ...form, ski: e.target.checked })} /> 🎿 스키 참가
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600 }}>
-                      <input type="checkbox" checked={form.onsen} onChange={(e) => setForm({ ...form, onsen: e.target.checked })} /> ♨️ 온천 참가
-                    </label>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    {SNOW_OPTS.map((o) => (
+                      <label key={o.v} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600, padding: '8px 14px', borderRadius: 999, border: '1px solid', borderColor: form.snow_activity === o.v ? '#2ecc71' : 'rgba(17,24,39,0.16)', background: form.snow_activity === o.v ? 'rgba(46,204,113,0.1)' : '#fff', color: form.snow_activity === o.v ? '#1f7a3b' : '#374151' }}>
+                        <input type="radio" name="snow_activity" checked={form.snow_activity === o.v} onChange={() => setForm({ ...form, snow_activity: o.v })} /> {o.label}
+                      </label>
+                    ))}
                   </div>
+                </div>
+
+                {/* 장비 렌탈 (스키·보드 선택 시에만) */}
+                {(form.snow_activity === 'ski' || form.snow_activity === 'board') && (
+                  <div style={{ padding: '14px 16px', borderRadius: 12, background: '#f4f8fb', border: '1px solid rgba(31,90,122,0.2)' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 700, color: '#1f5a7a' }}>
+                      <input type="checkbox" checked={form.rental_needed} onChange={(e) => setForm({ ...form, rental_needed: e.target.checked })} /> 🛠 장비 렌탈이 필요하신가요?
+                    </label>
+                    {form.rental_needed && (
+                      <>
+                        <div style={{ color: '#6b7280', fontSize: '0.85rem', margin: '10px 0 12px', lineHeight: 1.6 }}>
+                          렌탈샵이 <strong>키·몸무게·발 사이즈</strong>로 장비 길이를 맞춰줘요. 범위만 골라주세요 🙂 (정확한 숫자는 안 받아요)
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
+                          <div>
+                            <label style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#374151', fontSize: '0.9rem' }}>키</label>
+                            <select value={form.rental_height} onChange={(e) => setForm({ ...form, rental_height: e.target.value })} style={input}>
+                              <option value="">선택</option>
+                              {HEIGHT_OPTS.map((h) => <option key={h} value={h}>{h}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#374151', fontSize: '0.9rem' }}>몸무게 <span style={{ color: '#9ca3af', fontWeight: 500, fontSize: '0.78rem' }}>(범위)</span></label>
+                            <select value={form.rental_weight} onChange={(e) => setForm({ ...form, rental_weight: e.target.value })} style={input}>
+                              <option value="">선택</option>
+                              {WEIGHT_OPTS.map((w) => <option key={w} value={w}>{w}</option>)}
+                            </select>
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#374151', fontSize: '0.9rem' }}>발 사이즈</label>
+                            <select value={form.boot_size} onChange={(e) => setForm({ ...form, boot_size: e.target.value })} style={input}>
+                              <option value="">선택</option>
+                              {BOOT_OPTS.map((b) => <option key={b} value={b}>{b}</option>)}
+                            </select>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <label style={{ display: 'block', fontWeight: 600, marginBottom: 8, color: '#374151' }}>
+                    온천 <span style={{ color: '#9ca3af', fontWeight: 500, fontSize: '0.82rem' }}>(2/21, 선택 가능)</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontWeight: 600 }}>
+                    <input type="checkbox" checked={form.onsen} onChange={(e) => setForm({ ...form, onsen: e.target.checked })} /> ♨️ 온천 참가
+                  </label>
+                  <div style={{ color: '#9ca3af', fontSize: '0.8rem', marginTop: 6 }}>* 눈 액티비티(스키/보드/썰매) 또는 온천 중 최소 하나는 선택해야 신청됩니다.</div>
                 </div>
                 <div>
                   <label style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#374151' }}>동반자 수</label>
@@ -368,7 +436,13 @@ const DenverMT = () => {
                   <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={3} placeholder="식단·카풀·요청사항 등" style={{ ...input, resize: 'vertical' }} />
                 </div>
                 <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                  <button type="submit" disabled={saving || (!form.ski && !form.onsen)} style={{ ...primaryBtn, opacity: (saving || (!form.ski && !form.onsen)) ? 0.5 : 1, cursor: (saving || (!form.ski && !form.onsen)) ? 'not-allowed' : 'pointer' }}>{saving ? '저장 중…' : (myStatus ? '신청 수정' : '신청하기')}</button>
+                  {(() => {
+                    const canSubmit = ((form.snow_activity && form.snow_activity !== 'none') || form.onsen);
+                    const disabled = saving || !canSubmit;
+                    return (
+                      <button type="submit" disabled={disabled} style={{ ...primaryBtn, opacity: disabled ? 0.5 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }}>{saving ? '저장 중…' : (myStatus ? '신청 수정' : '신청하기')}</button>
+                    );
+                  })()}
                   {myStatus && <button type="button" onClick={cancel} style={ghostBtn}>신청 취소</button>}
                 </div>
                 <div style={{ color: '#9ca3af', fontSize: '0.82rem' }}>이름·연락처는 회원 정보로 자동 등록됩니다.</div>

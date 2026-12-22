@@ -26,6 +26,14 @@ const fmtDT = (s) => {
   return `${Number(m[2])}/${Number(m[3])} ${m[4]}:${m[5]}`;
 };
 
+// 눈 액티비티 라벨(하위호환: snow_activity 없으면 ski boolean 참고)
+const snowOf = (p) => p.snow_activity || (p.ski ? 'ski' : '');
+const SNOW_LABEL = { ski: '🎿 스키', board: '🏂 보드', sled: '🛷 썰매', none: '🙅 안 탐' };
+const rentalSummary = (p) => {
+  if (!p.rental_needed) return '';
+  return [p.rental_height, p.rental_weight, p.boot_size].filter(Boolean).join(' · ');
+};
+
 const MtDashboard = () => {
   const { user, userProfile, isAdmin } = useAuth();
   const navigate = useNavigate();
@@ -195,8 +203,11 @@ const MtDashboard = () => {
   );
 
   const paidCount = activeList.filter((p) => p.payment_received).length;
-  const skiCount = activeList.filter((p) => p.ski).length;
+  const skiCount = activeList.filter((p) => snowOf(p) === 'ski').length;
+  const boardCount = activeList.filter((p) => snowOf(p) === 'board').length;
+  const sledCount = activeList.filter((p) => snowOf(p) === 'sled').length;
   const onsenCount = activeList.filter((p) => p.onsen).length;
+  const rentalCount = activeList.filter((p) => p.rental_needed).length;
 
   return (
     <div style={wrap}>
@@ -213,6 +224,7 @@ const MtDashboard = () => {
       <div style={{ display: 'flex', gap: 6, borderBottom: '1px solid rgba(17,24,39,0.1)', marginBottom: 20, flexWrap: 'wrap' }}>
         {tabBtn('participants', `👥 참가자 관리 (${activeList.length})`)}
         {tabBtn('vehicles', `🚐 차량 배정 (${vehicles.length}대)`)}
+        {tabBtn('plan', '📋 운영 계획')}
       </div>
 
       {tab === 'participants' && (
@@ -238,7 +250,10 @@ const MtDashboard = () => {
             <div><div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#1f7a3b' }}>{activeList.length}<span style={{ fontSize: '0.9rem', color: '#9ca3af' }}> / {capacity}</span></div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>신청 / 정원</div></div>
             <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>{paidCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>납부 완료</div></div>
             <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>🎿 {skiCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>스키</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>🏂 {boardCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>보드</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>🛷 {sledCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>썰매</div></div>
             <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>♨️ {onsenCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>온천</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>🛠 {rentalCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>렌탈 필요</div></div>
           </div>
 
           {/* 명단 */}
@@ -249,26 +264,27 @@ const MtDashboard = () => {
                 <thead>
                   <tr style={{ textAlign: 'left', color: '#6b7280', borderBottom: '2px solid rgba(17,24,39,0.1)' }}>
                     <th style={{ padding: '8px 6px' }}>#</th><th style={{ padding: '8px 6px' }}>이름</th><th style={{ padding: '8px 6px' }}>연락처</th>
-                    <th style={{ padding: '8px 6px' }}>스키</th><th style={{ padding: '8px 6px' }}>온천</th><th style={{ padding: '8px 6px' }}>동반</th>
+                    <th style={{ padding: '8px 6px' }}>활동</th><th style={{ padding: '8px 6px' }}>온천</th><th style={{ padding: '8px 6px' }}>렌탈</th><th style={{ padding: '8px 6px' }}>동반</th>
                     <th style={{ padding: '8px 6px' }}>🛬 도착</th><th style={{ padding: '8px 6px' }}>🛫 출발</th>
                     <th style={{ padding: '8px 6px' }}>신청일</th><th style={{ padding: '8px 6px' }}>납부</th><th style={{ padding: '8px 6px' }}>메모</th><th style={{ padding: '8px 6px' }}></th>
                   </tr>
                 </thead>
                 <tbody>
                   {activeList.length === 0 && (
-                    <tr><td colSpan={12} style={{ padding: 16, color: '#9ca3af', textAlign: 'center' }}>아직 신청자가 없습니다.</td></tr>
+                    <tr><td colSpan={13} style={{ padding: 16, color: '#9ca3af', textAlign: 'center' }}>아직 신청자가 없습니다.</td></tr>
                   )}
                   {activeList.map((p, i) => (
                     <React.Fragment key={p.id}>
                       {i === capacity && (
-                        <tr><td colSpan={12} style={{ padding: '8px 6px', textAlign: 'center', color: '#926a00', fontWeight: 800, background: '#fff8e6' }}>─── 대기자 ({activeList.length - capacity}명) ───</td></tr>
+                        <tr><td colSpan={13} style={{ padding: '8px 6px', textAlign: 'center', color: '#926a00', fontWeight: 800, background: '#fff8e6' }}>─── 대기자 ({activeList.length - capacity}명) ───</td></tr>
                       )}
                       <tr style={{ borderBottom: '1px solid rgba(17,24,39,0.06)', background: i >= capacity ? '#fffdf5' : '#fff' }}>
                         <td style={{ padding: '8px 6px', color: '#9ca3af' }}>{i + 1}</td>
                         <td style={{ padding: '8px 6px', fontWeight: 700 }}>{p.name || '-'}</td>
                         <td style={{ padding: '8px 6px', color: '#6b7280' }}>{p.phone || p.email || '-'}</td>
-                        <td style={{ padding: '8px 6px' }}>{p.ski ? '✅' : '—'}</td>
-                        <td style={{ padding: '8px 6px' }}>{p.onsen ? '✅' : '—'}</td>
+                        <td style={{ padding: '8px 6px', whiteSpace: 'nowrap' }}>{SNOW_LABEL[snowOf(p)] || '—'}</td>
+                        <td style={{ padding: '8px 6px' }}>{p.onsen ? '♨️' : '—'}</td>
+                        <td style={{ padding: '8px 6px', color: '#374151', whiteSpace: 'nowrap', fontSize: '0.82rem' }}>{p.rental_needed ? (rentalSummary(p) || '🛠 필요') : '—'}</td>
                         <td style={{ padding: '8px 6px' }}>{p.companion_count || 0}</td>
                         <td style={{ padding: '8px 6px', color: '#374151', whiteSpace: 'nowrap' }}>{fmtDT(p.arrival_at) || '—'}</td>
                         <td style={{ padding: '8px 6px', color: '#374151', whiteSpace: 'nowrap' }}>{fmtDT(p.departure_at) || '—'}</td>
@@ -395,6 +411,70 @@ const MtDashboard = () => {
               })}
             </div>
           )}
+        </>
+      )}
+
+      {tab === 'plan' && (
+        <>
+          <div style={{ ...card, background: '#fffdf5', border: '1px solid rgba(146,106,0,0.25)' }}>
+            <div style={{ color: '#926a00', fontWeight: 700, fontSize: '0.9rem' }}>🔒 관리자 전용 운영 계획서 — 공개 MT 페이지에는 노출되지 않습니다.</div>
+          </div>
+
+          {/* 집계 */}
+          <div style={{ ...card, display: 'flex', gap: 24, flexWrap: 'wrap' }}>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#1f7a3b' }}>{activeList.length}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>총 신청</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>🎿 {skiCount} · 🏂 {boardCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>스키 / 보드</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>🛷 {sledCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>썰매 수요</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>♨️ {onsenCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>온천</div></div>
+            <div><div style={{ fontSize: '1.6rem', fontWeight: 900 }}>🛠 {rentalCount}</div><div style={{ color: '#6b7280', fontSize: '0.85rem' }}>렌탈 필요</div></div>
+          </div>
+
+          {/* 상세 일정 */}
+          <div style={card}>
+            <div style={h2}>🗓 상세 일정 (3박 4일)</div>
+            <div style={{ display: 'grid', gap: 12 }}>
+              {[
+                { d: '2/19 (금)', t: '집결 & 환영의 밤', items: ['오후~저녁: 각자 숙소 도착 (도착 시간은 신청서에서 수집)', '저녁: 덴버지회 정회원 합류 → 숙소에서 다 같이 저녁 (환영 인사·지회 소개)', '아이스브레이킹 자기소개 / 차량·방 배정 공지 / 다음날 집합 시간 공지'] },
+                { d: '2/20 (토)', t: '스키·보드 & 썰매 데이', items: ['차량 배정표대로 Keystone 이동', '스키/보드조: Epic Day Pass · 렌탈 수령 · (초보 강습조 분리 가능)', '썰매조: 튜빙힐(예: Frisco Adventure Park) 또는 온천 선택', '저녁: 숙소 복귀 · 식사 · 자유시간'] },
+                { d: '2/21 (일)', t: '온천 & 네트워킹 밤', items: ['낮: Glenwood Springs 온천 (이동·입장 개인 부담, 스키 안 탄 분은 이틀째 온천 가능)', '저녁: 네트워킹 (= 밥 + 술 + 놀기) — 아래 활동 아이디어 참고'] },
+                { d: '2/22 (월)', t: '복귀', items: ['오전 정리 · 체크아웃 · 단체사진', '차량별 복귀 (출발 시간은 신청서에서 수집)'] },
+              ].map((s) => (
+                <div key={s.d} style={{ padding: '12px 14px', border: '1px solid rgba(17,24,39,0.08)', borderRadius: 12, background: '#fafbfc' }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 6 }}>
+                    <span style={{ fontWeight: 800, color: '#1f7a3b', minWidth: 78 }}>{s.d}</span>
+                    <span style={{ fontWeight: 800 }}>{s.t}</span>
+                  </div>
+                  <ul style={{ margin: '0 0 0 4px', padding: 0, listStyle: 'none', color: '#374151', lineHeight: 1.7 }}>
+                    {s.items.map((it, i) => <li key={i} style={{ paddingLeft: 16, position: 'relative' }}><span style={{ position: 'absolute', left: 0, color: '#9ca3af' }}>·</span>{it}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 네트워킹 밤 */}
+          <div style={card}>
+            <div style={h2}>🍻 2/21 네트워킹 밤 — 활동 아이디어</div>
+            <ol style={{ margin: 0, paddingLeft: 20, color: '#374151', lineHeight: 1.9 }}>
+              <li>1분 자기소개 + "요즘 하는 일·고민" 한 줄 라운드</li>
+              <li>라운드테이블: 창업 / 커리어 / 투자 랜덤 토픽 카드</li>
+              <li>"줄 수 있는 것 / 필요한 것" 포스트잇 매칭 (3인 커넥션)</li>
+              <li>술게임·보드게임 코너 + 포토존</li>
+              <li>경품 추첨 (회비·스폰서) / 베스트 드레서 등 소소한 상</li>
+            </ol>
+          </div>
+
+          {/* 운영 체크리스트 */}
+          <div style={card}>
+            <div style={h2}>✅ 운영 체크리스트</div>
+            <ul style={{ margin: 0, paddingLeft: 20, color: '#374151', lineHeight: 1.9 }}>
+              <li>조 / 방 / 차량 배정 · 단톡방 공지</li>
+              <li>식단 제약(알러지·비건) — 현재는 신청서 <strong>특이사항</strong>으로 수집</li>
+              <li>비상 연락망 · 안전 / 보험 안내</li>
+              <li>단체사진 · 기념품</li>
+              <li>회비 사용 내역 정산 공유</li>
+            </ul>
+          </div>
         </>
       )}
     </div>
