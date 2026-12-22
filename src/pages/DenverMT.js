@@ -266,9 +266,8 @@ const DenverMT = () => {
         <div style={{ lineHeight: 1.75, color: '#374151' }}>
           2/21(일)에는 <strong>Glenwood Springs 온천</strong>에서 여행의 피로를 풉니다.
           <div style={{ margin: '12px 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(31,122,154,0.08)', border: '1px solid rgba(31,122,154,0.25)' }}>
-            🧖 <strong>스키를 타지 않으시는 분</strong>은 2/20(토)에도 온천을 선택하실 수 있어, <strong>온천을 이틀간 느긋하게</strong> 즐기실 수 있습니다.
+            🚐 온천까지 <strong>이동은 단체로 함께 제공</strong>됩니다. <strong>입장료만 개인 부담</strong>이에요.
           </div>
-          온천 입장료는 <strong>개인 별도 부담</strong>입니다.
         </div>
       </div>
 
