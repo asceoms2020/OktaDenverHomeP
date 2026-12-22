@@ -470,10 +470,47 @@ const MtDashboard = () => {
             <ul style={{ margin: 0, paddingLeft: 20, color: '#374151', lineHeight: 1.9 }}>
               <li>조 / 방 / 차량 배정 · 단톡방 공지</li>
               <li>식단 제약(알러지·비건) — 현재는 신청서 <strong>특이사항</strong>으로 수집</li>
-              <li>비상 연락망 · 안전 / 보험 안내</li>
+              <li>비상 연락망 · 안전 / <strong>보험</strong>(아래 카드 참고)</li>
               <li>단체사진 · 기념품</li>
               <li>회비 사용 내역 정산 공유</li>
             </ul>
+          </div>
+
+          {/* 단체 보험 (관리자 참고) */}
+          <div style={card}>
+            <div style={h2}>🛡 단체 보험 (관리자 참고)</div>
+            <div style={{ color: '#374151', lineHeight: 1.8 }}>
+              MT 기간 스키/보드 부상·교통사고 대비 — <strong>20명 · 3박4일 단기 단체 보험</strong> 검토용 정리입니다.
+
+              <div style={{ margin: '12px 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(46,204,113,0.08)', border: '1px solid rgba(46,204,113,0.3)' }}>
+                ⭐ <strong>1순위: 단기 그룹 상해보험</strong> (Participant / Group Accident, "Special Risk")
+                <div style={{ color: '#6b7280', fontSize: '0.9rem', marginTop: 4 }}>참가자 <strong>치료비 + 사망·후유장해(AD&D)</strong>를 행사 기간만 단기로 보장. 소규모·단기에 가장 적합.</div>
+              </div>
+
+              <div style={{ margin: '12px 0', padding: '12px 14px', borderRadius: 12, background: 'rgba(231,76,60,0.08)', border: '1px solid rgba(231,76,60,0.25)', color: '#c0392b', fontWeight: 600 }}>
+                ⚠️ 일반 여행자보험은 <u>스키/보드가 기본 제외</u>인 경우가 많음 → 견적 시 <strong>"윈터스포츠/위험스포츠 포함"을 반드시 명시</strong>. (음주 중 사고·경계 밖/백컨트리·경기·프리스타일은 흔히 제외)
+              </div>
+
+              <div style={{ fontWeight: 700, margin: '14px 0 4px' }}>견적 받을 후보 <span style={{ color: '#9ca3af', fontWeight: 500, fontSize: '0.85rem' }}>(참고용, 특정 상품 보증 아님)</span></div>
+              <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
+                <li><strong>K&amp;K Insurance</strong> — 단기 이벤트 · sports accident</li>
+                <li><strong>Chubb · Arch</strong> — participant accident (special risk)</li>
+                <li><strong>Zurich</strong> — special risk accident</li>
+                <li><strong>Spot</strong> (getspot.com) — 스키 특화. 단, 그룹 가입·자격 조건 확인 필요</li>
+              </ul>
+
+              <div style={{ fontWeight: 700, margin: '14px 0 6px' }}>📋 견적 요청 양식 (복붙용)</div>
+              <div style={{ padding: '12px 14px', borderRadius: 10, background: '#fafbfc', border: '1px solid rgba(17,24,39,0.1)', fontSize: '0.9rem', lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>
+                {`· 인원: 약 20명\n· 기간: 2027-02-19 ~ 02-22 (3박4일)\n· 지역: 미국 콜로라도\n· 활동: 리조트 다운힐 스키/스노보드, 튜빙, 차량 이동\n· 필요 담보: 상해 의료비 한도, 사망·후유장해(AD&D), 응급후송(evacuation)\n· 음주 네트워킹 있음 (술자리 포함 여부 고지)\n· 확인: 스키/보드 포함 여부, 제외조항(음주·경계 밖·경기성)`}
+              </div>
+
+              <div style={{ color: '#6b7280', fontSize: '0.88rem', marginTop: 12, lineHeight: 1.7 }}>
+                · 교통사고 배상 자체는 <strong>운전자 자동차보험이 1차</strong> (상해보험은 원인 무관 치료비 보완).<br />
+                · 미국 건강보험이 없는 참가자가 많으면 <strong>그룹 여행자보험(+윈터 특약)</strong>으로 의료 보강 고려.<br />
+                · 여유 시 <strong>주최측 배상책임(Special Event Liability)</strong> 추가 — 단체 보호, 술 제공 시 주류배상(liquor liability) 포함. (예: Insureon, K&amp;K, The Event Helper)<br />
+                · 👉 실제 가입 전 <strong>면허 보험 브로커 2~3곳에 위 양식으로 견적</strong>을 받아 비교하세요. (본 안내는 조사 정리이며 보험 권유가 아닙니다.)
+              </div>
+            </div>
           </div>
         </>
       )}
